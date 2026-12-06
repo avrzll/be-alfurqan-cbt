@@ -1,0 +1,19 @@
+{
+  "name": "be-alfurqan-cbt",
+  "version": "1.0.0",
+  "description": "Backend REST API Express.js & MySQL untuk AL-FURQAN CBT",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:init": "node src/db/initDb.js",
+    "db:seed": "node src/db/seed.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}
