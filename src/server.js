@@ -88,9 +88,33 @@ app.use('/api', (_req, res) => {
 
 const frontendDir = resolveFrontendDir();
 if (frontendDir) {
-	app.use(express.static(frontendDir, { extensions: ['html'], index: 'index.html' }));
+	app.use(
+		express.static(frontendDir, {
+			extensions: ['html'],
+			index: 'index.html',
+			redirect: false
+		})
+	);
 	app.get('*', (req, res, next) => {
 		if (req.path.startsWith('/api')) return next();
+
+		const cleanPath = req.path.replace(/\/+$/, '') || '/';
+		if (req.path !== '/' && req.path.endsWith('/')) {
+			const htmlCandidate = path.join(frontendDir, `${cleanPath}.html`);
+			if (fs.existsSync(htmlCandidate)) {
+				const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+				return res.redirect(302, `${cleanPath}${qs}`);
+			}
+		}
+
+		if (cleanPath.startsWith('/_app/') || /\.[a-z0-9]{1,8}$/i.test(cleanPath)) {
+			return res.status(404).end();
+		}
+
+		const htmlCandidate = path.join(frontendDir, `${cleanPath}.html`);
+		if (fs.existsSync(htmlCandidate)) {
+			return res.sendFile(htmlCandidate);
+		}
 		return res.sendFile(path.join(frontendDir, 'index.html'));
 	});
 }
