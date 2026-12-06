@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -9,10 +13,39 @@ import authRoutes from './routes/authRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
 import teacherRoutes from './routes/teacherRoutes.js';
 
-dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '0.0.0.0';
+
+function resolveFrontendDir() {
+	const candidates = [
+		process.env.FRONTEND_DIR ? path.resolve(process.env.FRONTEND_DIR) : null,
+		path.resolve(__dirname, '../public'),
+		path.resolve(__dirname, '../../fe-alfurqan-cbt/build')
+	].filter(Boolean);
+
+	for (const dir of candidates) {
+		if (fs.existsSync(path.join(dir, 'index.html'))) {
+			return dir;
+		}
+	}
+	return null;
+}
+
+function getLanUrls(port) {
+	const urls = [];
+	const nets = os.networkInterfaces();
+	for (const entries of Object.values(nets)) {
+		for (const item of entries ?? []) {
+			if (item.family === 'IPv4' && !item.internal) {
+				urls.push(`http://${item.address}:${port}`);
+			}
+		}
+	}
+	return urls;
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -53,6 +86,15 @@ app.use('/api', (_req, res) => {
 	res.status(404).json({ ok: false, message: 'Endpoint API tidak ditemukan.' });
 });
 
+const frontendDir = resolveFrontendDir();
+if (frontendDir) {
+	app.use(express.static(frontendDir, { extensions: ['html'], index: 'index.html' }));
+	app.get('*', (req, res, next) => {
+		if (req.path.startsWith('/api')) return next();
+		return res.sendFile(path.join(frontendDir, 'index.html'));
+	});
+}
+
 app.use((err, _req, res, _next) => {
 	console.error('[API Error]', err);
 	res.status(err?.status || 500).json({
@@ -66,7 +108,14 @@ async function startServer() {
 	console.log('[DB] MySQL ready:', initResult);
 
 	app.listen(PORT, HOST, () => {
-		console.log(`[API] Express server listening on http://${HOST}:${PORT}`);
+		console.log(`[SERVER] AL-FURQAN CBT aktif di http://localhost:${PORT}`);
+		if (frontendDir) {
+			console.log(`[WEB] Frontend statis dilayani dari: ${frontendDir}`);
+		}
+		const lanUrls = getLanUrls(PORT);
+		for (const url of lanUrls) {
+			console.log(`[LAN] Akses dari perangkat lain: ${url}`);
+		}
 	});
 }
 
